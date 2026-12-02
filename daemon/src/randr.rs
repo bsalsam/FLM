@@ -246,11 +246,19 @@ fn xrandr(args: &[&str]) -> Result<()> {
 /// Liga o output do monitor virtual à direita da tela principal, no modo
 /// pedido (ou no preferido do vkms, se `None`).
 pub fn ligar_output(output_name: &str, modo: Option<Mode>) -> Result<()> {
-    let principal = list_monitors()?
+    // A tela de referência é a primária real; se o próprio virtual tiver
+    // virado primário (o GNOME às vezes faz isso), usa a primeira tela real.
+    // Sem referência o virtual ficaria em 0,0, espelhando a tela principal.
+    let reais: Vec<MonitorInfo> = list_monitors()?
         .into_iter()
         .filter(|m| !m.outputs.iter().any(|o| o == output_name))
+        .collect();
+    let virtual_primario = !reais.iter().any(|m| m.primary);
+    let principal = reais
+        .iter()
         .find(|m| m.primary)
-        .and_then(|m| m.outputs.into_iter().next());
+        .or_else(|| reais.first())
+        .and_then(|m| m.outputs.first().cloned());
 
     let modo_txt = modo.map(|m| m.to_string());
     let mut args = vec!["--output", output_name];
@@ -260,6 +268,9 @@ pub fn ligar_output(output_name: &str, modo: Option<Mode>) -> Result<()> {
     }
     if let Some(p) = &principal {
         args.extend(["--right-of", p.as_str()]);
+        if virtual_primario {
+            args.extend(["--output", p.as_str(), "--primary"]);
+        }
     }
     xrandr(&args)
 }

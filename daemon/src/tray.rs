@@ -146,11 +146,9 @@ impl FlmTray {
                     }
                 }
                 let modo = self.config.resolucao.parse::<Mode>().ok();
-                if !randr::output_ligado(&output) {
-                    randr::ligar_output(&output, modo)?;
-                } else if let Some(m) = modo {
-                    randr::set_mode(&output, m)?;
-                }
+                // Mesmo já ligado, reposiciona: o GNOME pode ter restaurado o
+                // virtual espelhado (em 0,0 e como primário).
+                randr::ligar_output(&output, modo)?;
                 Ok(match modo {
                     Some(m) => format!("Monitor virtual ligado em {m}"),
                     None => "Monitor virtual ligado".into(),
